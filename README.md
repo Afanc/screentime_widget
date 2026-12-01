@@ -17,7 +17,8 @@ A minimal Android home-screen widget: one horizontal bar, today's screen-on time
 
 - Default goal: 4 hours.
 - Background opacity: 0–100% (default 100%). The text and bar stay opaque.
-- The time/goal label can sit to the left or right of the bar (default left). An optional "Total screen time" title appears above it.
+- The current time and daily goal appear together above the bar. Place them on the left or right (default left); the optional "Total screen time" title appears on the opposite side of the same row.
+- Show or hide the current time and goal independently. Text color has five presets; size ranges from 10–20 sp for the time and 12–22 sp for the title. Bold text and a light/dark shaded backing are optional.
 - Green: under 75% of goal.
 - Yellow: 75% to under 100%.
 - Red: 100% or more.
@@ -29,7 +30,7 @@ A minimal Android home-screen widget: one horizontal bar, today's screen-on time
 
 - Android's Usage Access permission is required. This is a system-level permission the user must grant manually.
 - Samsung Digital Wellbeing can show a different total: this widget counts all interactive screen time, including the lock screen and home screen, while Samsung's screen-time view tracks app use. Compare after tapping **Refresh widget now**; periodic updates can lag by roughly 30 minutes or longer if Android delays them.
-- Android launchers may vary in how they size widgets. Resize it horizontally for the cleanest bar.
+- Android launchers may vary in how they size widgets. The widget now requests at least 240 dp of width so both labels fit on one row; existing widgets may need to be resized or added again.
 - Android may defer periodic widget refreshes to save battery, so updates are approximate rather than guaranteed at exactly 30-minute intervals.
 - This is a source project. The GitHub Actions workflow produces a debug-signed APK for personal installation.
 

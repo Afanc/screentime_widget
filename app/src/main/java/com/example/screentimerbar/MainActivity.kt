@@ -8,6 +8,7 @@ import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
 import android.view.ViewGroup
+import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -15,6 +16,7 @@ import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.SeekBar
+import android.widget.Spinner
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
@@ -85,7 +87,7 @@ class MainActivity : Activity() {
         root.addView(opacityValue)
 
         root.addView(TextView(this).apply {
-            text = "Time position"
+            text = "Time position above bar"
             textSize = 16f
             setPadding(0, 16, 0, 0)
         })
@@ -110,6 +112,67 @@ class MainActivity : Activity() {
         }
         root.addView(showTitle)
 
+        val showCurrent = Switch(this).apply {
+            text = "Show current time"
+            isChecked = prefs.getBoolean(KEY_SHOW_CURRENT, true)
+        }
+        root.addView(showCurrent)
+        val showTarget = Switch(this).apply {
+            text = "Show daily target"
+            isChecked = prefs.getBoolean(KEY_SHOW_TARGET, true)
+            setPadding(0, 0, 0, 16)
+        }
+        root.addView(showTarget)
+
+        root.addView(TextView(this).apply {
+            text = "Text color"
+            textSize = 16f
+        })
+        val colorAdapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, TEXT_COLOR_NAMES).apply {
+            setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        }
+        val colorPicker = Spinner(this).apply {
+            adapter = colorAdapter
+            setSelection(
+                TEXT_COLORS.indexOf(prefs.getInt(KEY_TEXT_COLOR, TEXT_COLORS[0])).coerceAtLeast(0)
+            )
+        }
+        root.addView(colorPicker)
+
+        root.addView(TextView(this).apply {
+            text = "Time font size (title is 2 sp larger)"
+            textSize = 16f
+            setPadding(0, 16, 0, 0)
+        })
+        val sizeValue = TextView(this).apply { textSize = 13f }
+        val sizeSlider = SeekBar(this).apply {
+            max = 10
+            progress = prefs.getInt(KEY_TEXT_SIZE, 12).coerceIn(10, 20) - 10
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    sizeValue.text = "${progress + 10} sp"
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+                override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
+            })
+        }
+        sizeValue.text = "${sizeSlider.progress + 10} sp"
+        root.addView(sizeSlider)
+        root.addView(sizeValue)
+
+        val boldText = Switch(this).apply {
+            text = "Bold text"
+            isChecked = prefs.getBoolean(KEY_BOLD_TEXT, false)
+            setPadding(0, 16, 0, 0)
+        }
+        root.addView(boldText)
+        val shadeText = Switch(this).apply {
+            text = "Shade behind text"
+            isChecked = prefs.getBoolean(KEY_SHADE_TEXT, false)
+            setPadding(0, 0, 0, 16)
+        }
+        root.addView(shadeText)
+
         root.addView(Button(this).apply {
             text = "Save settings"
             setOnClickListener {
@@ -122,6 +185,15 @@ class MainActivity : Activity() {
                         .putInt(KEY_BACKGROUND_OPACITY, opacitySlider.progress)
                         .putBoolean(KEY_TIME_ON_RIGHT, positionGroup.checkedRadioButtonId == rightButton.id)
                         .putBoolean(KEY_SHOW_TITLE, showTitle.isChecked)
+                        .putBoolean(KEY_SHOW_CURRENT, showCurrent.isChecked)
+                        .putBoolean(KEY_SHOW_TARGET, showTarget.isChecked)
+                        .putInt(
+                            KEY_TEXT_COLOR,
+                            TEXT_COLORS[colorPicker.selectedItemPosition.coerceIn(0, TEXT_COLORS.lastIndex)]
+                        )
+                        .putInt(KEY_TEXT_SIZE, sizeSlider.progress + 10)
+                        .putBoolean(KEY_BOLD_TEXT, boldText.isChecked)
+                        .putBoolean(KEY_SHADE_TEXT, shadeText.isChecked)
                         .apply()
                     ScreenTimeWidgetProvider.updateAll(this@MainActivity)
                     Toast.makeText(this@MainActivity, "Settings saved.", Toast.LENGTH_SHORT).show()
@@ -162,5 +234,19 @@ class MainActivity : Activity() {
         const val KEY_BACKGROUND_OPACITY = "background_opacity"
         const val KEY_TIME_ON_RIGHT = "time_on_right"
         const val KEY_SHOW_TITLE = "show_title"
+        const val KEY_SHOW_CURRENT = "show_current"
+        const val KEY_SHOW_TARGET = "show_target"
+        const val KEY_TEXT_COLOR = "text_color"
+        const val KEY_TEXT_SIZE = "text_size"
+        const val KEY_BOLD_TEXT = "bold_text"
+        const val KEY_SHADE_TEXT = "shade_text"
+        val TEXT_COLOR_NAMES = arrayOf("Dark", "Black", "White", "Blue", "Red")
+        val TEXT_COLORS = intArrayOf(
+            0xFF202124.toInt(),
+            0xFF000000.toInt(),
+            0xFFFFFFFF.toInt(),
+            0xFF2058A5.toInt(),
+            0xFFB3261E.toInt()
+        )
     }
 }

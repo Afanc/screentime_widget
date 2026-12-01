@@ -9,8 +9,14 @@ import android.app.usage.UsageStatsManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
+import android.graphics.Typeface
 import android.os.Build
 import android.os.Process
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.StyleSpan
+import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import java.util.Calendar
@@ -99,13 +105,6 @@ class ScreenTimeWidgetProvider : AppWidgetProvider() {
                 R.id.widget_background, "setAlpha",
                 prefs.getInt(MainActivity.KEY_BACKGROUND_OPACITY, 100).coerceIn(0, 100) / 100f
             )
-            views.setViewVisibility(
-                R.id.widget_title,
-                if (prefs.getBoolean(MainActivity.KEY_SHOW_TITLE, false)) View.VISIBLE else View.GONE
-            )
-            val timeOnRight = prefs.getBoolean(MainActivity.KEY_TIME_ON_RIGHT, false)
-            views.setViewVisibility(R.id.usage_text_left, if (timeOnRight) View.GONE else View.VISIBLE)
-            views.setViewVisibility(R.id.usage_text_right, if (timeOnRight) View.VISIBLE else View.GONE)
 
             val openApp = PendingIntent.getActivity(
                 context, 0, Intent(context, MainActivity::class.java),
@@ -113,17 +112,69 @@ class ScreenTimeWidgetProvider : AppWidgetProvider() {
             )
             views.setOnClickPendingIntent(R.id.widget_root, openApp)
 
-            if (!usageAllowed) {
-                views.setTextViewText(R.id.usage_text_left, "Grant access")
-                views.setTextViewText(R.id.usage_text_right, "Grant access")
-                views.setProgressBar(R.id.usage_progress, 100, 0, false)
-            } else {
-                val label = "${formatDuration(used)} / ${formatGoal(goalHours)}"
-                views.setTextViewText(R.id.usage_text_left, label)
-                views.setTextViewText(R.id.usage_text_right, label)
-                views.setProgressBar(R.id.usage_progress, 100, percent.coerceIn(0, 100), false)
+            val showCurrent = prefs.getBoolean(MainActivity.KEY_SHOW_CURRENT, true)
+            val showTarget = prefs.getBoolean(MainActivity.KEY_SHOW_TARGET, true)
+            val timeLabel = when {
+                !usageAllowed -> "Grant access"
+                showCurrent && showTarget -> "${formatDuration(used)} / ${formatGoal(goalHours)}"
+                showCurrent -> formatDuration(used)
+                showTarget -> "Goal ${formatGoal(goalHours)}"
+                else -> ""
             }
+            val titleLabel = if (prefs.getBoolean(MainActivity.KEY_SHOW_TITLE, false)) {
+                "Total screen time"
+            } else {
+                ""
+            }
+            val textColor = prefs.getInt(MainActivity.KEY_TEXT_COLOR, MainActivity.TEXT_COLORS[0])
+            val textSize = prefs.getInt(MainActivity.KEY_TEXT_SIZE, 12).coerceIn(10, 20)
+            val bold = prefs.getBoolean(MainActivity.KEY_BOLD_TEXT, false)
+            val shaded = prefs.getBoolean(MainActivity.KEY_SHADE_TEXT, false)
+            views.setViewVisibility(
+                R.id.label_row,
+                if (timeLabel.isEmpty() && titleLabel.isEmpty()) View.GONE else View.VISIBLE
+            )
+            if (prefs.getBoolean(MainActivity.KEY_TIME_ON_RIGHT, false)) {
+                setLabel(views, R.id.label_left, titleLabel, textColor, textSize + 2, bold, shaded)
+                setLabel(views, R.id.label_right, timeLabel, textColor, textSize, bold, shaded)
+            } else {
+                setLabel(views, R.id.label_left, timeLabel, textColor, textSize, bold, shaded)
+                setLabel(views, R.id.label_right, titleLabel, textColor, textSize + 2, bold, shaded)
+            }
+            views.setProgressBar(
+                R.id.usage_progress, 100,
+                if (usageAllowed) percent.coerceIn(0, 100) else 0,
+                false
+            )
             manager.updateAppWidget(widgetId, views)
+        }
+
+        private fun setLabel(
+            views: RemoteViews,
+            id: Int,
+            text: String,
+            color: Int,
+            sizeSp: Int,
+            bold: Boolean,
+            shaded: Boolean
+        ) {
+            views.setViewVisibility(id, if (text.isEmpty()) View.GONE else View.VISIBLE)
+            val styledText = if (bold && text.isNotEmpty()) {
+                SpannableString(text).apply {
+                    setSpan(StyleSpan(Typeface.BOLD), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
+            } else {
+                text
+            }
+            views.setTextViewText(id, styledText)
+            views.setTextColor(id, color)
+            views.setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_SP, sizeSp.toFloat())
+            val shadeResource = when {
+                !shaded -> 0
+                color == Color.WHITE -> R.drawable.text_shade_dark
+                else -> R.drawable.text_shade_light
+            }
+            views.setInt(id, "setBackgroundResource", shadeResource)
         }
 
         private fun formatDuration(ms: Long): String {
