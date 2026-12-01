@@ -1,10 +1,12 @@
 package com.example.screentimerbar
 
 import android.app.AppOpsManager
+import android.app.AlarmManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.app.usage.UsageEvents
+import android.app.usage.UsageEventsQuery
 import android.app.usage.UsageStatsManager
 import android.content.ComponentName
 import android.content.Context
@@ -13,6 +15,8 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Build
 import android.os.Process
+import android.os.PowerManager
+import android.os.SystemClock
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.StyleSpan
@@ -25,22 +29,62 @@ import kotlin.math.roundToInt
 
 class ScreenTimeWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
+        if (ids.isNotEmpty()) scheduleRefresh(context)
         ids.forEach { updateOne(context, manager, it) }
+    }
+
+    override fun onEnabled(context: Context) {
+        scheduleRefresh(context)
+    }
+
+    override fun onDisabled(context: Context) {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val pendingIntent = refreshIntent(context, PendingIntent.FLAG_NO_CREATE)
+        if (pendingIntent != null) alarmManager.cancel(pendingIntent)
     }
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
-        if (intent.action == Intent.ACTION_BOOT_COMPLETED ||
-            intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
-            updateAll(context)
+        when (intent.action) {
+            ACTION_REFRESH -> {
+                val powerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+                if (powerManager.isInteractive) updateAll(context) else scheduleRefresh(context)
+            }
+            Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> updateAll(context)
         }
     }
 
     companion object {
+        private const val ACTION_REFRESH = "com.example.screentimerbar.REFRESH_WIDGET"
+        private const val REFRESH_INTERVAL_MS = 60 * 1000L
+
         fun updateAll(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(ComponentName(context, ScreenTimeWidgetProvider::class.java))
+            if (ids.isNotEmpty()) scheduleRefresh(context)
             ids.forEach { updateOne(context, manager, it) }
+        }
+
+        private fun refreshIntent(context: Context, flags: Int): PendingIntent? {
+            val intent = Intent(context, ScreenTimeWidgetProvider::class.java).apply {
+                action = ACTION_REFRESH
+            }
+            return PendingIntent.getBroadcast(
+                context, 1, intent, flags or PendingIntent.FLAG_IMMUTABLE
+            )
+        }
+
+        private fun scheduleRefresh(context: Context) {
+            val widgetManager = AppWidgetManager.getInstance(context)
+            val ids = widgetManager.getAppWidgetIds(ComponentName(context, ScreenTimeWidgetProvider::class.java))
+            if (ids.isEmpty()) return
+            val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            val pendingIntent = refreshIntent(context, PendingIntent.FLAG_UPDATE_CURRENT) ?: return
+            alarmManager.setAndAllowWhileIdle(
+                AlarmManager.ELAPSED_REALTIME,
+                SystemClock.elapsedRealtime() + REFRESH_INTERVAL_MS,
+                pendingIntent
+            )
         }
 
         private fun hasUsageAccess(context: Context): Boolean {
@@ -70,8 +114,17 @@ class ScreenTimeWidgetProvider : AppWidgetProvider() {
 
             // Read the previous day's last screen state so an interval spanning midnight
             // is clipped to today. Screen-off playback must not count as screen time.
-            val events = usageManager.queryEvents(previousMidnight, end)
-                ?: return 0L
+            val events = if (Build.VERSION.SDK_INT >= 35) {
+                val query = UsageEventsQuery.Builder(previousMidnight, end)
+                    .setEventTypes(
+                        UsageEvents.Event.SCREEN_INTERACTIVE,
+                        UsageEvents.Event.SCREEN_NON_INTERACTIVE
+                    )
+                    .build()
+                usageManager.queryEvents(query)
+            } else {
+                usageManager.queryEvents(previousMidnight, end)
+            } ?: return 0L
             val changes = sequence {
                 val event = UsageEvents.Event()
                 while (events.hasNextEvent()) {
@@ -101,10 +154,8 @@ class ScreenTimeWidgetProvider : AppWidgetProvider() {
                 else -> R.layout.screen_time_widget_green
             }
             val views = RemoteViews(context.packageName, layout)
-            views.setFloat(
-                R.id.widget_background, "setAlpha",
-                prefs.getInt(MainActivity.KEY_BACKGROUND_OPACITY, 100).coerceIn(0, 100) / 100f
-            )
+            val backgroundOpacity = prefs.getInt(MainActivity.KEY_BACKGROUND_OPACITY, 100).coerceIn(0, 100)
+            views.setFloat(R.id.widget_background, "setAlpha", backgroundOpacity / 100f)
 
             val openApp = PendingIntent.getActivity(
                 context, 0, Intent(context, MainActivity::class.java),
@@ -135,11 +186,11 @@ class ScreenTimeWidgetProvider : AppWidgetProvider() {
                 if (timeLabel.isEmpty() && titleLabel.isEmpty()) View.GONE else View.VISIBLE
             )
             if (prefs.getBoolean(MainActivity.KEY_TIME_ON_RIGHT, false)) {
-                setLabel(views, R.id.label_left, titleLabel, textColor, textSize + 2, bold, shaded)
-                setLabel(views, R.id.label_right, timeLabel, textColor, textSize, bold, shaded)
+                setLabel(views, R.id.label_left, titleLabel, textColor, textSize + 2, bold, shaded, backgroundOpacity)
+                setLabel(views, R.id.label_right, timeLabel, textColor, textSize, bold, shaded, backgroundOpacity)
             } else {
-                setLabel(views, R.id.label_left, timeLabel, textColor, textSize, bold, shaded)
-                setLabel(views, R.id.label_right, titleLabel, textColor, textSize + 2, bold, shaded)
+                setLabel(views, R.id.label_left, timeLabel, textColor, textSize, bold, shaded, backgroundOpacity)
+                setLabel(views, R.id.label_right, titleLabel, textColor, textSize + 2, bold, shaded, backgroundOpacity)
             }
             views.setProgressBar(
                 R.id.usage_progress, 100,
@@ -156,7 +207,8 @@ class ScreenTimeWidgetProvider : AppWidgetProvider() {
             color: Int,
             sizeSp: Int,
             bold: Boolean,
-            shaded: Boolean
+            shaded: Boolean,
+            backgroundOpacity: Int
         ) {
             views.setViewVisibility(id, if (text.isEmpty()) View.GONE else View.VISIBLE)
             val styledText = if (bold && text.isNotEmpty()) {
@@ -169,12 +221,17 @@ class ScreenTimeWidgetProvider : AppWidgetProvider() {
             views.setTextViewText(id, styledText)
             views.setTextColor(id, color)
             views.setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_SP, sizeSp.toFloat())
-            val shadeResource = when {
-                !shaded -> 0
-                color == Color.WHITE -> R.drawable.text_shade_dark
-                else -> R.drawable.text_shade_light
+            val shadeAlpha = if (shaded) {
+                (if (color == Color.WHITE) 153 else 120) * backgroundOpacity / 100
+            } else {
+                0
             }
-            views.setInt(id, "setBackgroundResource", shadeResource)
+            val shadeColor = if (color == Color.WHITE) {
+                Color.argb(shadeAlpha, 0, 0, 0)
+            } else {
+                Color.argb(shadeAlpha, 255, 255, 255)
+            }
+            views.setInt(id, "setBackgroundColor", shadeColor)
         }
 
         private fun formatDuration(ms: Long): String {

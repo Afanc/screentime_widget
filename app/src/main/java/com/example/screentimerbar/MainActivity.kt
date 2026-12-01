@@ -24,6 +24,11 @@ import android.widget.Toast
 class MainActivity : Activity() {
     private lateinit var goalInput: EditText
 
+    override fun onResume() {
+        super.onResume()
+        ScreenTimeWidgetProvider.updateAll(this)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val prefs = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
