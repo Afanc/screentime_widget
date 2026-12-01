@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Screen Time Bar</string>
+    <string name="widget_description">A minimal daily screen-time goal bar</string>
+</resources>
