@@ -26,13 +26,34 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Build debug APK
-        run: gradle --no-daemon testDebugUnitTest assembleDebug
+      - name: Restore release signing key
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.SCREEN_TIME_SIGNING_KEYSTORE_BASE64 }}
+          RELEASE_PASSWORD: ${{ secrets.SCREEN_TIME_SIGNING_PASSWORD }}
+        run: |
+          if [ -z "$RELEASE_KEYSTORE_BASE64" ] || [ -z "$RELEASE_PASSWORD" ]; then
+            echo "::error::Set SCREEN_TIME_SIGNING_KEYSTORE_BASE64 and SCREEN_TIME_SIGNING_PASSWORD repository secrets."
+            exit 1
+          fi
+          printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/screentime-release.p12"
+          chmod 600 "$RUNNER_TEMP/screentime-release.p12"
+          echo "SCREEN_TIME_SIGNING_KEYSTORE=$RUNNER_TEMP/screentime-release.p12" >> "$GITHUB_ENV"
 
-      - name: Upload APK
+      - name: Build signed release APK
+        env:
+          SCREEN_TIME_SIGNING_PASSWORD: ${{ secrets.SCREEN_TIME_SIGNING_PASSWORD }}
+        run: |
+          cert_sha256=$(keytool -exportcert -alias screentime -keystore "$SCREEN_TIME_SIGNING_KEYSTORE" -storepass:env SCREEN_TIME_SIGNING_PASSWORD | sha256sum | cut -d ' ' -f 1)
+          if [ "$cert_sha256" != "e252d38ff243113a967bcc211e8acdaf6a68eb7939db29c5e88df07875aa7ae8" ]; then
+            echo "::error::Release signing key does not match the original certificate."
+            exit 1
+          fi
+          gradle --no-daemon testDebugUnitTest assembleRelease
+
+      - name: Upload signed APK
         uses: actions/upload-artifact@v4
         with:
-          name: ScreenTimeBar-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: ScreenTimeBar-signed-apk
+          path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 14

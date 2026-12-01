@@ -2,6 +2,11 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
+
+val ciRunNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0
+val signingKeystore = System.getenv("SCREEN_TIME_SIGNING_KEYSTORE")
+val signingPassword = System.getenv("SCREEN_TIME_SIGNING_PASSWORD")
+
 android {
     namespace = "com.example.screentimerbar"
     compileSdk = 35
@@ -16,8 +21,25 @@ android {
         applicationId = "com.example.screentimerbar"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "1.4"
+        versionCode = 5 + ciRunNumber
+        versionName = if (ciRunNumber > 0) "1.4.$ciRunNumber" else "1.4"
+    }
+    signingConfigs {
+        if (signingKeystore != null && signingPassword != null) {
+            create("release") {
+                storeFile = file(signingKeystore)
+                storePassword = signingPassword
+                keyAlias = "screentime"
+                keyPassword = signingPassword
+            }
+        }
+    }
+    buildTypes {
+        getByName("release") {
+            if (signingKeystore != null && signingPassword != null) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+        }
     }
 }
 dependencies {

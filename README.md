@@ -32,20 +32,22 @@ A minimal Android home-screen widget: one horizontal bar, today's screen-on time
 - Samsung Digital Wellbeing can show a different total: this widget counts all interactive screen time, including the lock screen and home screen, while Samsung's screen-time view tracks app use. Compare after tapping **Refresh widget now** so the displayed values refer to roughly the same time.
 - Android launchers may vary in how they size widgets. The widget now requests at least 240 dp of width so both labels fit on one row; existing widgets may need to be resized or added again.
 - Android can batch or defer these alarms, especially in low-power idle, so a one-minute request is not a one-minute guarantee. The alarm does not wake a sleeping device.
-- This is a source project. The GitHub Actions workflow produces a debug-signed APK for personal installation.
+- This is a source project. After the one-time signing setup below, GitHub Actions produces a release-signed APK for personal installation.
 
 
-## Build an APK without installing Android Studio (GitHub Actions)
+## Signed APKs from GitHub Actions
 
-This project includes `.github/workflows/build-apk.yml`. To build in GitHub's cloud:
-1. Create a new empty GitHub repository.
-2. Upload the contents of this project ZIP (including the hidden `.github` folder) to the repository's `main` branch.
-3. Open the repository's **Actions** tab. The workflow runs on the push; alternatively choose **Build Android APK** → **Run workflow**.
-4. Open the completed workflow run and download the `ScreenTimeBar-debug-apk` artifact.
-5. Extract `app-debug.apk` and install it on your phone. Android will ask you to allow installation from that source.
+This checkout's signing key is stored in `signing/screentime-release.p12`, and its password in `signing/password.txt`. Both files are ignored by Git. **Back up both files securely**: losing the key prevents updates to apps installed from its APKs. Restore the backup into `signing/` on any new checkout. Never commit either file or upload the `signing/` directory.
 
-The APK produced is a debug-signed installable APK. It is suitable for personal use, not Play Store publishing.
+The release certificate SHA-256 is `e252d38ff243113a967bcc211e8acdaf6a68eb7939db29c5e88df07875aa7ae8`. The workflow checks this fingerprint so it cannot silently switch signing keys.
+
+In the repository's **Settings → Secrets and variables → Actions**, create these two repository secrets:
+
+1. `SCREEN_TIME_SIGNING_PASSWORD`: the contents of `signing/password.txt`.
+2. `SCREEN_TIME_SIGNING_KEYSTORE_BASE64`: the single-line output of `base64 -w 0 signing/screentime-release.p12`.
+
+After these source changes are pushed to `main`, the workflow runs automatically; you can also run **Build Android APK** from the **Actions** tab. Download the `ScreenTimeBar-signed-apk` artifact from the completed run, extract `app-release.apk`, and install it. The workflow fails if either signing secret is missing. Its APK version code increases with each workflow run.
 
 ## Updating the installed app
 
-The current Actions artifact is not suitable for an in-app updater. Each GitHub-hosted build uses a new debug signing key, so Android rejects an APK from a later workflow run as an update to an earlier one. Actions artifacts also require GitHub sign-in to download and expire after 14 days. To support updates without uninstalling, the project first needs a persistent private signing key stored securely as a GitHub Actions secret and a distribution endpoint such as GitHub Releases. After that, an optional in-app check could open the new APK in Android's installer for user confirmation. Until signing is set up, uninstalling before installing a new Actions APK may be necessary and will clear app settings and remove the widget.
+The first release-signed APK cannot update a previously installed debug-signed APK. Uninstall the debug version once, then install the signed release APK and add the widget again. Later signed APKs from this workflow can install over it without clearing settings, provided the same signing key remains in the repository secrets. Actions artifacts still require GitHub sign-in and expire after 14 days, so this does not add in-app download or installation.
