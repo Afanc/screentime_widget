@@ -1,27 +1,69 @@
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:orientation="vertical"
-    android:padding="12dp"
-    android:background="@drawable/widget_background">
-    <TextView
-        android:id="@+id/usage_text"
+    android:minHeight="56dp">
+
+    <ImageView
+        android:id="@+id/widget_background"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/widget_background" />
+
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="2h 35m / 4h"
-        android:textColor="#202124"
-        android:textSize="14sp"
-        android:fontFamily="sans"
-        android:gravity="center_vertical"
-        android:paddingBottom="8dp" />
-    <ProgressBar
-        android:id="@+id/usage_progress"
-        style="?android:attr/progressBarStyleHorizontal"
-        android:layout_width="match_parent"
-        android:layout_height="8dp"
-        android:max="100"
-        android:progress="0"
-        android:progressDrawable="@drawable/progress_yellow"
-        android:indeterminate="false" />
-</LinearLayout>
+        android:orientation="vertical"
+        android:padding="12dp">
+
+        <TextView
+            android:id="@+id/widget_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Total screen time"
+            android:textColor="#202124"
+            android:textSize="14sp"
+            android:fontFamily="sans-medium"
+            android:paddingBottom="6dp"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <TextView
+                android:id="@+id/usage_text_left"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="#202124"
+                android:textSize="12sp"
+                android:fontFamily="sans"
+                android:singleLine="true"
+                android:layout_marginEnd="8dp" />
+
+            <ProgressBar
+                android:id="@+id/usage_progress"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="0dp"
+                android:layout_height="8dp"
+                android:layout_weight="1"
+                android:max="100"
+                android:progress="0"
+                android:progressDrawable="@drawable/progress_yellow"
+                android:indeterminate="false" />
+
+            <TextView
+                android:id="@+id/usage_text_right"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="#202124"
+                android:textSize="12sp"
+                android:fontFamily="sans"
+                android:singleLine="true"
+                android:layout_marginStart="8dp"
+                android:visibility="gone" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

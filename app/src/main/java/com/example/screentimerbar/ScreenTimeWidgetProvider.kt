@@ -4,12 +4,14 @@ import android.app.AppOpsManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
+import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.graphics.Color
+import android.os.Build
 import android.os.Process
+import android.view.View
 import android.widget.RemoteViews
 import java.util.Calendar
 import java.util.concurrent.TimeUnit
@@ -51,10 +53,32 @@ class ScreenTimeWidgetProvider : AppWidgetProvider() {
             calendar.set(Calendar.SECOND, 0)
             calendar.set(Calendar.MILLISECOND, 0)
             val start = calendar.timeInMillis
+            calendar.add(Calendar.DAY_OF_YEAR, -1)
+            val previousMidnight = calendar.timeInMillis
             val end = System.currentTimeMillis()
             val usageManager = context.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
-            val stats = usageManager.queryAndAggregateUsageStats(start, end)
-            return stats.values.sumOf { it.totalTimeInForeground.coerceAtLeast(0L) }
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+                return usageManager.queryAndAggregateUsageStats(start, end)
+                    .values.sumOf { it.totalTimeInForeground.coerceAtLeast(0L) }
+            }
+
+            // Read the previous day's last screen state so an interval spanning midnight
+            // is clipped to today. Screen-off playback must not count as screen time.
+            val events = usageManager.queryEvents(previousMidnight, end)
+                ?: return 0L
+            val changes = sequence {
+                val event = UsageEvents.Event()
+                while (events.hasNextEvent()) {
+                    events.getNextEvent(event)
+                    when (event.eventType) {
+                        UsageEvents.Event.SCREEN_INTERACTIVE ->
+                            yield(ScreenStateChange(event.timeStamp, true))
+                        UsageEvents.Event.SCREEN_NON_INTERACTIVE ->
+                            yield(ScreenStateChange(event.timeStamp, false))
+                    }
+                }
+            }
+            return screenOnMillis(start, end, changes)
         }
 
         private fun updateOne(context: Context, manager: AppWidgetManager, widgetId: Int) {
@@ -71,6 +95,17 @@ class ScreenTimeWidgetProvider : AppWidgetProvider() {
                 else -> R.layout.screen_time_widget_green
             }
             val views = RemoteViews(context.packageName, layout)
+            views.setFloat(
+                R.id.widget_background, "setAlpha",
+                prefs.getInt(MainActivity.KEY_BACKGROUND_OPACITY, 100).coerceIn(0, 100) / 100f
+            )
+            views.setViewVisibility(
+                R.id.widget_title,
+                if (prefs.getBoolean(MainActivity.KEY_SHOW_TITLE, false)) View.VISIBLE else View.GONE
+            )
+            val timeOnRight = prefs.getBoolean(MainActivity.KEY_TIME_ON_RIGHT, false)
+            views.setViewVisibility(R.id.usage_text_left, if (timeOnRight) View.GONE else View.VISIBLE)
+            views.setViewVisibility(R.id.usage_text_right, if (timeOnRight) View.VISIBLE else View.GONE)
 
             val openApp = PendingIntent.getActivity(
                 context, 0, Intent(context, MainActivity::class.java),
@@ -79,13 +114,13 @@ class ScreenTimeWidgetProvider : AppWidgetProvider() {
             views.setOnClickPendingIntent(R.id.widget_root, openApp)
 
             if (!usageAllowed) {
-                views.setTextViewText(R.id.usage_text, "Tap to enable usage access")
+                views.setTextViewText(R.id.usage_text_left, "Grant access")
+                views.setTextViewText(R.id.usage_text_right, "Grant access")
                 views.setProgressBar(R.id.usage_progress, 100, 0, false)
             } else {
-                views.setTextViewText(
-                    R.id.usage_text,
-                    "${formatDuration(used)} / ${formatGoal(goalHours)}"
-                )
+                val label = "${formatDuration(used)} / ${formatGoal(goalHours)}"
+                views.setTextViewText(R.id.usage_text_left, label)
+                views.setTextViewText(R.id.usage_text_right, label)
                 views.setProgressBar(R.id.usage_progress, 100, percent.coerceIn(0, 100), false)
             }
             manager.updateAppWidget(widgetId, views)
