@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
 import android.widget.ArrayAdapter
 import android.widget.Button
@@ -90,6 +91,73 @@ class MainActivity : Activity() {
         opacityValue.text = "${opacitySlider.progress}%"
         root.addView(opacitySlider)
         root.addView(opacityValue)
+
+        root.addView(TextView(this).apply {
+            text = "Unfilled bar appearance"
+            textSize = 16f
+            setPadding(0, 16, 0, 0)
+        })
+        val trackModeGroup = RadioGroup(this).apply { orientation = RadioGroup.HORIZONTAL }
+        val fixedTrackButton = RadioButton(this).apply {
+            text = "Fixed opacity"
+            id = View.generateViewId()
+        }
+        val gradualTrackButton = RadioButton(this).apply {
+            text = "Gradual opacity"
+            id = View.generateViewId()
+        }
+        trackModeGroup.addView(fixedTrackButton)
+        trackModeGroup.addView(gradualTrackButton)
+        val gradualTrack = prefs.getBoolean(KEY_GRADUAL_TRACK, false)
+        trackModeGroup.check(if (gradualTrack) gradualTrackButton.id else fixedTrackButton.id)
+        root.addView(trackModeGroup)
+
+        val fixedTrackControls = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val trackOpacityValue = TextView(this).apply { textSize = 13f }
+        val trackOpacitySlider = SeekBar(this).apply {
+            max = 100
+            progress = prefs.getInt(KEY_EMPTY_TRACK_OPACITY, 35).coerceIn(0, 100)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    trackOpacityValue.text = "$progress% white when the bar has started filling"
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+                override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
+            })
+        }
+        trackOpacityValue.text = "${trackOpacitySlider.progress}% white when the bar has started filling"
+        fixedTrackControls.addView(trackOpacitySlider)
+        fixedTrackControls.addView(trackOpacityValue)
+        root.addView(fixedTrackControls)
+
+        val gradualTrackControls = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val fullTrackValue = TextView(this).apply { textSize = 13f }
+        val fullTrackSlider = SeekBar(this).apply {
+            max = 90
+            progress = prefs.getInt(KEY_FULL_TRACK_AT_PERCENT, 70).coerceIn(10, 100) - 10
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    fullTrackValue.text = "Fully white at ${progress + 10}% of the goal"
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+                override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
+            })
+        }
+        fullTrackValue.text = "Fully white at ${fullTrackSlider.progress + 10}% of the goal"
+        gradualTrackControls.addView(fullTrackSlider)
+        gradualTrackControls.addView(fullTrackValue)
+        root.addView(gradualTrackControls)
+        fixedTrackControls.visibility = if (gradualTrack) View.GONE else View.VISIBLE
+        gradualTrackControls.visibility = if (gradualTrack) View.VISIBLE else View.GONE
+        trackModeGroup.setOnCheckedChangeListener { _, checkedId ->
+            fixedTrackControls.visibility = if (checkedId == fixedTrackButton.id) View.VISIBLE else View.GONE
+            gradualTrackControls.visibility = if (checkedId == gradualTrackButton.id) View.VISIBLE else View.GONE
+        }
+        root.addView(TextView(this).apply {
+            text = "At 0%, the bar interior stays clear in either mode; the white outline stays visible."
+            textSize = 13f
+            setPadding(0, 8, 0, 8)
+        })
 
         root.addView(TextView(this).apply {
             text = "Time position above bar"
@@ -188,6 +256,9 @@ class MainActivity : Activity() {
                     prefs.edit()
                         .putFloat(KEY_GOAL_HOURS, hours)
                         .putInt(KEY_BACKGROUND_OPACITY, opacitySlider.progress)
+                        .putBoolean(KEY_GRADUAL_TRACK, trackModeGroup.checkedRadioButtonId == gradualTrackButton.id)
+                        .putInt(KEY_EMPTY_TRACK_OPACITY, trackOpacitySlider.progress)
+                        .putInt(KEY_FULL_TRACK_AT_PERCENT, fullTrackSlider.progress + 10)
                         .putBoolean(KEY_TIME_ON_RIGHT, positionGroup.checkedRadioButtonId == rightButton.id)
                         .putBoolean(KEY_SHOW_TITLE, showTitle.isChecked)
                         .putBoolean(KEY_SHOW_CURRENT, showCurrent.isChecked)
@@ -237,6 +308,9 @@ class MainActivity : Activity() {
         const val PREFS = "screen_time_bar"
         const val KEY_GOAL_HOURS = "goal_hours"
         const val KEY_BACKGROUND_OPACITY = "background_opacity"
+        const val KEY_GRADUAL_TRACK = "gradual_track"
+        const val KEY_EMPTY_TRACK_OPACITY = "empty_track_opacity"
+        const val KEY_FULL_TRACK_AT_PERCENT = "full_track_at_percent"
         const val KEY_TIME_ON_RIGHT = "time_on_right"
         const val KEY_SHOW_TITLE = "show_title"
         const val KEY_SHOW_CURRENT = "show_current"

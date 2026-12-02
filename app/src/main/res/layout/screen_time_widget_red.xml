@@ -53,14 +53,25 @@
                 android:visibility="gone" />
         </LinearLayout>
 
-        <ProgressBar
-            android:id="@+id/usage_progress"
-            style="?android:attr/progressBarStyleHorizontal"
+        <FrameLayout
             android:layout_width="match_parent"
-            android:layout_height="8dp"
-            android:max="100"
-            android:progress="0"
-            android:progressDrawable="@drawable/progress_red"
-            android:indeterminate="false" />
+            android:layout_height="8dp">
+
+            <ImageView
+                android:id="@+id/empty_track"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@drawable/empty_track" />
+
+            <ProgressBar
+                android:id="@+id/usage_progress"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:max="100"
+                android:progress="0"
+                android:progressDrawable="@drawable/progress_red"
+                android:indeterminate="false" />
+        </FrameLayout>
     </LinearLayout>
 </FrameLayout>

@@ -17,6 +17,7 @@ A minimal Android home-screen widget: one horizontal bar, today's screen-on time
 
 - Default goal: 4 hours.
 - Background opacity: 0–100% (default 100%). The text and bar stay opaque.
+- The white outline stays visible around the bar. At displayed 0%, the unfilled interior is clear. After the bar starts filling, choose a fixed white track opacity (default 35%) or a gradual fade from clear to white by a selected goal percentage (default 70%).
 - The current time and daily goal appear together above the bar. Place them on the left or right (default left); the optional "Total screen time" title appears on the opposite side of the same row.
 - Show or hide the current time and goal independently. Text color has five presets; size ranges from 10–20 sp for the time and 12–22 sp for the title. Bold text and a light/dark shaded backing are optional; the shade follows background opacity.
 - Green: under 75% of goal.

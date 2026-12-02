@@ -147,6 +147,7 @@ class ScreenTimeWidgetProvider : AppWidgetProvider() {
             val usageAllowed = hasUsageAccess(context)
             val used = if (usageAllowed) todayUsageMillis(context) else 0L
             val percent = if (usageAllowed) ((used.toDouble() / goalMs.toDouble()) * 100.0).roundToInt() else 0
+            val displayedPercent = percent.coerceIn(0, 100)
             val layout = when {
                 !usageAllowed -> R.layout.screen_time_widget_green
                 percent >= 100 -> R.layout.screen_time_widget_red
@@ -156,6 +157,15 @@ class ScreenTimeWidgetProvider : AppWidgetProvider() {
             val views = RemoteViews(context.packageName, layout)
             val backgroundOpacity = prefs.getInt(MainActivity.KEY_BACKGROUND_OPACITY, 100).coerceIn(0, 100)
             views.setFloat(R.id.widget_background, "setAlpha", backgroundOpacity / 100f)
+            val trackAlpha = when {
+                displayedPercent == 0 -> 0f
+                prefs.getBoolean(MainActivity.KEY_GRADUAL_TRACK, false) -> {
+                    val fullAt = prefs.getInt(MainActivity.KEY_FULL_TRACK_AT_PERCENT, 70).coerceIn(10, 100)
+                    (displayedPercent.toFloat() / fullAt).coerceAtMost(1f)
+                }
+                else -> prefs.getInt(MainActivity.KEY_EMPTY_TRACK_OPACITY, 35).coerceIn(0, 100) / 100f
+            }
+            views.setFloat(R.id.empty_track, "setAlpha", trackAlpha)
 
             val openApp = PendingIntent.getActivity(
                 context, 0, Intent(context, MainActivity::class.java),
@@ -194,7 +204,7 @@ class ScreenTimeWidgetProvider : AppWidgetProvider() {
             }
             views.setProgressBar(
                 R.id.usage_progress, 100,
-                if (usageAllowed) percent.coerceIn(0, 100) else 0,
+                displayedPercent,
                 false
             )
             manager.updateAppWidget(widgetId, views)
